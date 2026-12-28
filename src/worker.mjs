@@ -73,7 +73,7 @@ const HTML_UI = `<!doctype html>
     margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
     background: var(--bg); color: var(--ink); line-height: 1.55;
   }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 36px 20px 64px; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 36px 20px 64px; }
   header { border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 28px; }
   .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
   h1 { margin: 6px 0 8px; font-size: 32px; letter-spacing: -0.02em; }
@@ -91,18 +91,19 @@ const HTML_UI = `<!doctype html>
     padding: 12px 20px; font-size: 15px; font-weight: 600; border: none; border-radius: 8px;
     background: var(--accent); color: #fff; cursor: pointer;
   }
-  button:hover { background: var(--accent-hover); }
-  button:disabled { opacity: 0.6; cursor: wait; }
+  button:hover { background: var(--accent-hover); }\n  button:disabled { opacity: 0.6; cursor: wait; }
   .samples { margin-top: 10px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .chip {
     border: 1px solid var(--border); background: var(--bg); color: var(--ink);
-    padding: 3px 10px; border-radius: 999px; cursor: pointer; font-size: 12px;
+    padding: 4px 11px; border-radius: 999px; cursor: pointer; font-size: 12px; font-weight: 500;
   }
-  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip:hover, .chip.active { border-color: var(--accent); color: var(--accent); background: rgba(15,118,110,0.06); }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
   .stat .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
   .stat .val { font-size: 24px; font-weight: 700; margin-top: 2px; }
+  .sev-chart { width: 100%; height: 112px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; display: block; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
   .badge {
     display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
     font-weight: 700; text-transform: uppercase; color: #fff;
@@ -159,9 +160,61 @@ const input = document.getElementById("url-input");
 const btn = document.getElementById("scan-btn");
 const statusBox = document.getElementById("status-box");
 const resultBox = document.getElementById("result-box");
+let currentReport = null;
+let activeFilter = "all";
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function renderSeveritySvg(summary) {
+  const rows = [
+    { label: "CRITICAL", val: summary.critical || 0, color: "#dc2626" },
+    { label: "HIGH", val: summary.high || 0, color: "#ea580c" },
+    { label: "MEDIUM", val: summary.medium || 0, color: "#d97706" },
+    { label: "LOW", val: summary.low || 0, color: "#2563eb" }
+  ];
+  const maxVal = Math.max(1, ...rows.map((r) => r.val));
+  return rows.map((r, i) => {
+    const y = 14 + i * 23;
+    const w = Math.round((r.val / maxVal) * 320);
+    return \`<text x="12" y="\${y + 12}" font-size="11" font-family="ui-monospace, monospace" fill="#52525b">\${r.label}</text>\` +
+      \`<rect x="92" y="\${y}" width="\${Math.max(4, w)}" height="14" rx="4" fill="\${r.color}" />\` +
+      \`<text x="\${100 + Math.max(4, w)}" y="\${y + 12}" font-size="11" font-family="ui-monospace, monospace" fill="#18181b">\${r.val}</text>\`;
+  }).join("");
+}
+
+function renderFindings() {
+  if (!currentReport) return;
+  const listEl = document.getElementById("findings-list");
+  const filtered = activeFilter === "all"
+    ? currentReport.findings
+    : currentReport.findings.filter((f) => f.severity === activeFilter);
+  listEl.innerHTML = filtered.length === 0
+    ? '<p style="color:var(--ok);font-weight:600;margin:0;">No findings in this severity tier.</p>'
+    : filtered.map((f) => \`
+      <div class="finding">
+        <div class="finding-head">
+          <span class="badge sev-\${esc(f.severity)}">\${esc(f.severity)}</span>
+          <strong>\${esc(f.title)}</strong>
+        </div>
+        <div class="mono">Source: \${esc(f.source)} &middot; Match: \${esc(f.preview)}</div>
+        <p class="remed">\${esc(f.remediation)}</p>
+      </div>\`).join("");
+}
+
+function copyMarkdownReport() {
+  if (!currentReport) return;
+  const lines = [
+    \`# LaunchGuard Audit: \${currentReport.target}\`,
+    \`- **Grade:** \${currentReport.grade} (\${currentReport.score}/100)\`,
+    \`- **Findings:** \${currentReport.summary.total} (Critical: \${currentReport.summary.critical}, High: \${currentReport.summary.high}, Medium: \${currentReport.summary.medium}, Low: \${currentReport.summary.low})\`,
+    "",
+    ...currentReport.findings.map((f) => \`- **[\${f.severity.toUpperCase()}] \${f.title}** — \${f.remediation}\`)
+  ];
+  navigator.clipboard.writeText(lines.join("\\n"));
+  const cpBtn = document.getElementById("copy-md-btn");
+  if (cpBtn) { cpBtn.textContent = "Copied!"; setTimeout(() => cpBtn.textContent = "Copy Markdown", 1500); }
 }
 
 async function runAudit(url) {
@@ -180,19 +233,10 @@ async function runAudit(url) {
       statusBox.innerHTML = '<span class="err">Scan failed: ' + esc(data.error || res.statusText) + "</span>";
       return;
     }
+    currentReport = data;
+    activeFilter = "all";
     statusBox.style.display = "none";
     resultBox.style.display = "block";
-    const findingsHtml = data.findings.length === 0
-      ? '<p style="color:var(--ok);font-weight:600;margin:0;">No secret leaks or header issues detected.</p>'
-      : data.findings.map((f) => \`
-        <div class="finding">
-          <div class="finding-head">
-            <span class="badge sev-\${esc(f.severity)}">\${esc(f.severity)}</span>
-            <strong>\${esc(f.title)}</strong>
-          </div>
-          <div class="mono">Source: \${esc(f.source)} &middot; Match: \${esc(f.preview)}</div>
-          <p class="remed">\${esc(f.remediation)}</p>
-        </div>\`).join("");
 
     resultBox.innerHTML = \`
       <div class="card">
@@ -202,12 +246,33 @@ async function runAudit(url) {
           <div class="stat"><div class="label">JS Bundles</div><div class="val">\${esc(data.scripts_scanned.length)} / \${esc(data.scripts_discovered)}</div></div>
           <div class="stat"><div class="label">Duration</div><div class="val">\${esc(data.duration_ms)} ms</div></div>
         </div>
+        <svg class="sev-chart" viewBox="0 0 460 112" aria-label="Severity breakdown">\${renderSeveritySvg(data.summary)}</svg>
         <div class="mono">Target: \${esc(data.target)} (HTTP \${esc(data.http_status)}, \${esc(data.subrequests_used)} subrequests)</div>
       </div>
       <div class="card">
-        <h2 style="margin:0 0 14px;font-size:18px;">Findings &amp; Remediation</h2>
-        \${findingsHtml}
+        <div class="toolbar">
+          <h2 style="margin:0;font-size:18px;">Findings &amp; Remediation</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="chip active" data-sev="all">All</button>
+            <button type="button" class="chip" data-sev="critical">Critical</button>
+            <button type="button" class="chip" data-sev="high">High</button>
+            <button type="button" class="chip" data-sev="medium">Medium</button>
+            <button type="button" class="chip" data-sev="low">Low</button>
+            <button type="button" class="chip" id="copy-md-btn">Copy Markdown</button>
+          </div>
+        </div>
+        <div id="findings-list"></div>
       </div>\`;
+
+    renderFindings();
+    resultBox.querySelectorAll("[data-sev]").forEach((el) => {
+      el.addEventListener("click", () => {
+        activeFilter = el.dataset.sev;
+        resultBox.querySelectorAll("[data-sev]").forEach((b) => b.classList.toggle("active", b.dataset.sev === activeFilter));
+        renderFindings();
+      });
+    });
+    document.getElementById("copy-md-btn").addEventListener("click", copyMarkdownReport);
   } catch (e) {
     statusBox.innerHTML = '<span class="err">Network error: ' + esc(e.message || e) + "</span>";
   } finally {
@@ -219,7 +284,7 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   if (input.value.trim()) runAudit(input.value.trim());
 });
-document.querySelectorAll(".chip").forEach((c) => {
+document.querySelectorAll(".chip[data-url]").forEach((c) => {
   c.addEventListener("click", () => {
     input.value = c.dataset.url;
     runAudit(c.dataset.url);
@@ -294,16 +359,16 @@ export default {
           const body = await request.json();
           targetUrl = body && typeof body.url === "string" ? body.url : "";
         } catch {
-          return jsonResponse({ ok: false, error: "Invalid JSON body. Expected {\"url\": \"https://...\"}" }, 400);
+          return jsonRes({ ok: false, error: "Invalid JSON body. Expected {\"url\": \"https://...\"}" }, 400);
         }
       } else {
-        return jsonResponse({ ok: false, error: "Method not allowed. Use GET or POST." }, 405);
+        return jsonRes({ ok: false, error: "Method not allowed. Use GET or POST." }, 405);
       }
 
       const result = await runScan(targetUrl);
       return jsonResponse(result, result.status || (result.ok ? 200 : 400));
     }
 
-    return jsonResponse({ ok: false, error: "Not found", endpoints: ["/", "/api/scan", "/SKILL.md", "/openapi.json", "/llms.txt", "/health"] }, 404);
+    return jsonRes({ ok: false, error: "Not found", endpoints: ["/", "/api/scan", "/SKILL.md", "/openapi.json", "/llms.txt", "/health"] }, 404);
   },
 };
