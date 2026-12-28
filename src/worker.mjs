@@ -325,7 +325,10 @@ export default {
     }
 
     if (pathname === "/" || pathname === "/index.html") {
-      return new Response(HTML_UI, {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse({ ok: false, error: "Method not allowed. Use GET or HEAD." }, 405);
+      }
+      return new Response(request.method === "HEAD" ? null : HTML_UI, {
         status: 200,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
@@ -339,15 +342,27 @@ export default {
     }
 
     if (pathname === "/health") {
-      return jsonResponse({ ok: true, service: "launchguard", version: "0.2.1" });
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse({ ok: false, error: "Method not allowed. Use GET or HEAD." }, 405);
+      }
+      return jsonResponse({ ok: true, service: "launchguard", version: "0.2.2" });
     }
     if (pathname === "/SKILL.md") {
-      return new Response(SKILL_MD, { status: 200, headers: { "Content-Type": "text/markdown; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse({ ok: false, error: "Method not allowed. Use GET or HEAD." }, 405);
+      }
+      return new Response(request.method === "HEAD" ? null : SKILL_MD, { status: 200, headers: { "Content-Type": "text/markdown; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
     }
     if (pathname === "/llms.txt") {
-      return new Response(LLMS_TXT, { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse({ ok: false, error: "Method not allowed. Use GET or HEAD." }, 405);
+      }
+      return new Response(request.method === "HEAD" ? null : LLMS_TXT, { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
     }
     if (pathname === "/openapi.json") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse({ ok: false, error: "Method not allowed. Use GET or HEAD." }, 405);
+      }
       return jsonResponse(OPENAPI_JSON, 200);
     }
 
