@@ -151,6 +151,22 @@ export const SECRET_RULES = [
   },
 ];
 
+function shannonEntropy(str) {
+  if (!str) return 0;
+  const freq = Object.create(null);
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    freq[c] = (freq[c] || 0) + 1;
+  }
+  let ent = 0;
+  const len = str.length;
+  for (const k in freq) {
+    const p = freq[k] / len;
+    ent -= p * Math.log2(p);
+  }
+  return ent;
+}
+
 export function scanTextForSecrets(text, sourceLabel) {
   if (!text || typeof text !== "string") return [];
   const findings = [];
@@ -200,7 +216,37 @@ export function scanTextForSecrets(text, sourceLabel) {
     }
   }
 
+  // High-entropy secret assignment detector (bounded, avoids regex backtracking)
+  const assignRe = /\b(?:api_?key|secret_?key|client_?secret|auth_?token|access_?token|private_?key)\b["']?\s*[:=]\s*["']([A-Za-z0-9+/=_-]{24,100})["']/gi;
+  let aMatch;
+  while ((aMatch = assignRe.exec(text)) !== null) {
+    const val = aMatch[1];
+    if (/^(?:example|placeholder|your_|test_|dummy|xxxx|0000|1111)/i.test(val)) continue;
+    if (/^[0-9a-f]{32,64}$/i.test(val)) continue; // plain hex hash
+    if (shannonEntropy(val) < 4.1) continue;
+    const dedupeKey = `high-entropy:${val}`;
+    if (seen.has(dedupeKey)) continue;
+    // Skip if already matched by a more specific prefix rule
+    if (findings.some((f) => f.preview === maskSecret(val))) continue;
+    seen.add(dedupeKey);
+    findings.push({
+      id: "high-entropy-secret",
+      category: "secret_leak",
+      severity: "medium",
+      title: "High-Entropy Secret Assignment",
+      source: sourceLabel,
+      preview: maskSecret(val),
+      remediation: "Verify whether this high-entropy credential is sensitive; if so, move it server-side and rotate it.",
+    });
+  }
+
   return findings;
+}
+
+export function extractNextData(html) {
+  if (!html || typeof html !== "string") return "";
+  const m = /<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>([\s\S]{1,500000}?)<\/script>/i.exec(html);
+  return m ? m[1] : "";
 }
 
 export function extractScriptUrls(html, baseUrl) {
@@ -407,6 +453,10 @@ export async function runScan(rawUrl, fetchImpl = fetch) {
 
   const findings = [];
   findings.push(...auditSecurityHeaders(response.headers, finalUrl));
+  const nextData = extractNextData(html);
+  if (nextData) {
+    findings.push(...scanTextForSecrets(nextData, `${finalUrl}#__NEXT_DATA__`));
+  }
   findings.push(...scanTextForSecrets(html, finalUrl));
 
   // Extract and scan up to MAX_BUNDLES linked JS files
