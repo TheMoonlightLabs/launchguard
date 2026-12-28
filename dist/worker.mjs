@@ -152,6 +152,22 @@ const SECRET_RULES = [
   },
 ];
 
+function shannonEntropy(str) {
+  if (!str) return 0;
+  const freq = Object.create(null);
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    freq[c] = (freq[c] || 0) + 1;
+  }
+  let ent = 0;
+  const len = str.length;
+  for (const k in freq) {
+    const p = freq[k] / len;
+    ent -= p * Math.log2(p);
+  }
+  return ent;
+}
+
 function scanTextForSecrets(text, sourceLabel) {
   if (!text || typeof text !== "string") return [];
   const findings = [];
@@ -201,7 +217,37 @@ function scanTextForSecrets(text, sourceLabel) {
     }
   }
 
+  // High-entropy secret assignment detector (bounded, avoids regex backtracking)
+  const assignRe = /\b(?:api_?key|secret_?key|client_?secret|auth_?token|access_?token|private_?key)\b["']?\s*[:=]\s*["']([A-Za-z0-9+/=_-]{24,100})["']/gi;
+  let aMatch;
+  while ((aMatch = assignRe.exec(text)) !== null) {
+    const val = aMatch[1];
+    if (/^(?:example|placeholder|your_|test_|dummy|xxxx|0000|1111)/i.test(val)) continue;
+    if (/^[0-9a-f]{32,64}$/i.test(val)) continue; // plain hex hash
+    if (shannonEntropy(val) < 4.1) continue;
+    const dedupeKey = `high-entropy:${val}`;
+    if (seen.has(dedupeKey)) continue;
+    // Skip if already matched by a more specific prefix rule
+    if (findings.some((f) => f.preview === maskSecret(val))) continue;
+    seen.add(dedupeKey);
+    findings.push({
+      id: "high-entropy-secret",
+      category: "secret_leak",
+      severity: "medium",
+      title: "High-Entropy Secret Assignment",
+      source: sourceLabel,
+      preview: maskSecret(val),
+      remediation: "Verify whether this high-entropy credential is sensitive; if so, move it server-side and rotate it.",
+    });
+  }
+
   return findings;
+}
+
+function extractNextData(html) {
+  if (!html || typeof html !== "string") return "";
+  const m = /<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>([\s\S]{1,500000}?)<\/script>/i.exec(html);
+  return m ? m[1] : "";
 }
 
 function extractScriptUrls(html, baseUrl) {
@@ -408,6 +454,10 @@ async function runScan(rawUrl, fetchImpl = fetch) {
 
   const findings = [];
   findings.push(...auditSecurityHeaders(response.headers, finalUrl));
+  const nextData = extractNextData(html);
+  if (nextData) {
+    findings.push(...scanTextForSecrets(nextData, `${finalUrl}#__NEXT_DATA__`));
+  }
   findings.push(...scanTextForSecrets(html, finalUrl));
 
   // Extract and scan up to MAX_BUNDLES linked JS files
@@ -545,7 +595,7 @@ const OPENAPI_JSON = {
   openapi: "3.1.0",
   info: {
     title: "LaunchGuard API",
-    version: "0.1.0",
+    version: "0.2.0",
     description: "Zero-install live URL & JS bundle secret/security auditor.",
   },
   paths: {
@@ -637,7 +687,7 @@ const HTML_UI = `<!doctype html>
 <body>
 <div class="wrap">
   <header>
-    <div class="eyebrow">LaunchGuard v0.1 &middot; Pre-Launch Security &amp; Secret Auditor</div>
+    <div class="eyebrow">LaunchGuard v0.2 &middot; Pre-Launch Security &amp; Secret Auditor</div>
     <h1>Check your live URL before launch.</h1>
     <p class="sub">Zero-install scanner for indie apps &amp; Cloudflare Workers. Inspects live HTML, linked JS bundles, <code>/.env</code>, <code>/.git/HEAD</code>, source maps, CORS, and security headers in under 10 seconds.</p>
   </header>
@@ -785,7 +835,7 @@ export default {
     }
 
     if (pathname === "/health") {
-      return jsonResponse({ ok: true, service: "launchguard", version: "0.1.0" });
+      return jsonResponse({ ok: true, service: "launchguard", version: "0.2.0" });
     }
     if (pathname === "/SKILL.md") {
       return new Response(SKILL_MD, { status: 200, headers: { "Content-Type": "text/markdown; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
