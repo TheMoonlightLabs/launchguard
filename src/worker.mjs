@@ -33,7 +33,7 @@ const OPENAPI_JSON = {
   openapi: "3.1.0",
   info: {
     title: "LaunchGuard API",
-    version: "0.1.0",
+    version: "0.2.0",
     description: "Zero-install live URL & JS bundle secret/security auditor.",
   },
   paths: {
@@ -125,7 +125,7 @@ const HTML_UI = `<!doctype html>
 <body>
 <div class="wrap">
   <header>
-    <div class="eyebrow">LaunchGuard v0.1 &middot; Pre-Launch Security &amp; Secret Auditor</div>
+    <div class="eyebrow">LaunchGuard v0.2 &middot; Pre-Launch Security &amp; Secret Auditor</div>
     <h1>Check your live URL before launch.</h1>
     <p class="sub">Zero-install scanner for indie apps &amp; Cloudflare Workers. Inspects live HTML, linked JS bundles, <code>/.env</code>, <code>/.git/HEAD</code>, source maps, CORS, and security headers in under 10 seconds.</p>
   </header>
@@ -273,7 +273,7 @@ export default {
     }
 
     if (pathname === "/health") {
-      return jsonResponse({ ok: true, service: "launchguard", version: "0.1.0" });
+      return jsonResponse({ ok: true, service: "launchguard", version: "0.2.0" });
     }
     if (pathname === "/SKILL.md") {
       return new Response(SKILL_MD, { status: 200, headers: { "Content-Type": "text/markdown; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
