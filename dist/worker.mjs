@@ -243,6 +243,76 @@ function scanTextForSecrets(text, sourceLabel) {
     });
   }
 
+  // Transformed-secret detector (sig-005): catches Base64-encoded & URL-encoded secrets
+  const b64Re = /\b([A-Za-z0-9+/]{24,180}={0,2})\b/g;
+  let b64Match;
+  let b64Checked = 0;
+  while ((b64Match = b64Re.exec(text)) !== null && b64Checked < 80) {
+    const raw = b64Match[1];
+    if (raw.length % 4 === 1) continue;
+    b64Checked++;
+    let decoded = "";
+    try {
+      decoded = typeof atob === "function" ? atob(raw) : Buffer.from(raw, "base64").toString("utf8");
+    } catch {
+      continue;
+    }
+    if (!decoded || /[\x00-\x08\x0E-\x1F]/.test(decoded)) continue;
+    for (const rule of SECRET_RULES) {
+      const re = new RegExp(rule.regex.source, rule.regex.flags);
+      const dm = re.exec(decoded);
+      if (dm) {
+        const dedupeKey = `transformed-b64:${rule.id}:${dm[0]}`;
+        if (!seen.has(dedupeKey)) {
+          seen.add(dedupeKey);
+          findings.push({
+            id: `transformed-base64-${rule.id}`,
+            category: "secret_leak",
+            severity: rule.severity,
+            title: `Base64-Encoded ${rule.name} Exposed`,
+            source: sourceLabel,
+            preview: maskSecret(dm[0]),
+            remediation: `Base64 encoding is NOT encryption. ${rule.remediation}`,
+          });
+        }
+      }
+    }
+  }
+
+  if (text.includes("%")) {
+    const pctRe = /[A-Za-z0-9_~.-]*(?:%[0-9A-Fa-f]{2}[A-Za-z0-9_~.%-]*){2,}/g;
+    let pctMatch;
+    let pctChecked = 0;
+    while ((pctMatch = pctRe.exec(text)) !== null && pctChecked < 40) {
+      pctChecked++;
+      let decoded = "";
+      try {
+        decoded = decodeURIComponent(pctMatch[0]);
+      } catch {
+        continue;
+      }
+      for (const rule of SECRET_RULES) {
+        const re = new RegExp(rule.regex.source, rule.regex.flags);
+        const dm = re.exec(decoded);
+        if (dm) {
+          const dedupeKey = `transformed-url:${rule.id}:${dm[0]}`;
+          if (!seen.has(dedupeKey)) {
+            seen.add(dedupeKey);
+            findings.push({
+              id: `transformed-url-${rule.id}`,
+              category: "secret_leak",
+              severity: rule.severity,
+              title: `URL-Encoded ${rule.name} Exposed`,
+              source: sourceLabel,
+              preview: maskSecret(dm[0]),
+              remediation: `URL encoding is NOT redaction. ${rule.remediation}`,
+            });
+          }
+        }
+      }
+    }
+  }
+
   return findings;
 }
 
