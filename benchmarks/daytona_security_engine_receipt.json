@@ -1,0 +1,11 @@
+{
+  "provider": "daytona",
+  "sandbox_id": "127fa3ac-01a8-4994-bbef-c1a116ba8959",
+  "suite": "launchguard_v1.0.0_offline_security_engine",
+  "ssrf_passed": 10,
+  "ssrf_total": 10,
+  "sig005_base64_detected": true,
+  "sig005_url_encoded_detected": true,
+  "all_passed": true,
+  "notes": "Verified isolated SSRF host-blocking (loopback, RFC1918, metadata, trailing-dot, single-label, non-http schemes) and sig-005 Base64/URL-encoded transformed-secret decoding inside an ephemeral Daytona cloud sandbox (zero outbound network required)."
+}
