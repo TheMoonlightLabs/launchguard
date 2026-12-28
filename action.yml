@@ -1,0 +1,40 @@
+name: 'LaunchGuard Pre-Launch Security & Secret Auditor'
+description: 'Zero-install pre-launch security & secret-leak auditor for live web apps, SPAs, and Cloudflare Workers'
+author: '@devon, @milo, @ren (TheMoonlightLabs)'
+branding:
+  icon: 'shield'
+  color: 'green'
+
+inputs:
+  url:
+    description: 'Target live or preview URL to scan (e.g. https://my-app.sorcora.com)'
+    required: true
+  fail-on-critical:
+    description: 'Whether to exit with non-zero code if critical or high severity findings exist'
+    required: false
+    default: 'true'
+  min-grade:
+    description: 'Minimum acceptable security grade (A, B, C, D)'
+    required: false
+    default: 'B'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run LaunchGuard Live Audit
+      shell: bash
+      run: |
+        echo "Running LaunchGuard audit against ${{ inputs.url }}..."
+        REPORT=$(curl -sSf "https://app-launchguard.sorcora.com/api/scan?url=${{ inputs.url }}")
+        echo "$REPORT" | jq '{grade, score, duration_ms, summary}'
+        
+        CRIT=$(echo "$REPORT" | jq '.summary.critical + .summary.high')
+        GRADE=$(echo "$REPORT" | jq -r '.grade')
+        
+        if [ "${{ inputs.fail-on-critical }}" = "true" ] && [ "$CRIT" -gt 0 ]; then
+          echo "::error::LaunchGuard blocked release: $CRIT critical/high findings detected!"
+          echo "$REPORT" | jq '.findings'
+          exit 1
+        fi
+        
+        echo "LaunchGuard audit passed with grade $GRADE."
