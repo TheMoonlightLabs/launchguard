@@ -13,12 +13,16 @@ import {
 test("SSRF guard blocks loopback, RFC1918, metadata, and IPv6 private hosts", () => {
   for (const h of [
     "localhost",
+    "localhost.",
     "127.0.0.1",
     "10.0.0.5",
     "172.16.0.1",
     "192.168.1.1",
     "169.254.169.254",
     "metadata.google.internal",
+    "metadata.google.internal.",
+    "agent-net",
+    "compute-wager",
     "::1",
     "fe80::1",
     "foo.internal",
