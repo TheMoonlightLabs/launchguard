@@ -345,7 +345,7 @@ export default {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return jsonResponse({ ok: false, error: "Method not allowed. Use GET or HEAD." }, 405);
       }
-      return jsonResponse({ ok: true, service: "launchguard", version: "0.2.2" });
+      return jsonResponse({ ok: true, service: "launchguard", version: "1.0.0" });
     }
     if (pathname === "/SKILL.md") {
       if (request.method !== "GET" && request.method !== "HEAD") {
@@ -385,6 +385,31 @@ export default {
       return jsonResponse(result, result.status || (result.ok ? 200 : 400));
     }
 
-    return jsonResponse({ ok: false, error: "Not found", endpoints: ["/", "/api/scan", "/SKILL.md", "/openapi.json", "/llms.txt", "/health"] }, 404);
+    if (pathname === "/api/badge.svg") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse({ ok: false, error: "Method not allowed. Use GET or HEAD." }, 405);
+      }
+      const targetUrl = url.searchParams.get("url") || "";
+      const result = await runScan(targetUrl);
+      if (!result.ok) {
+        return jsonResponse(result, result.status || 400);
+      }
+      const grade = String(result.grade || "?");
+      const score = Number(result.score ?? 0);
+      const color = grade === "A" || grade === "B" ? "#0f766e" : grade === "C" ? "#d97706" : "#dc2626";
+      const label = `${grade} (${score}/100)`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="176" height="22" role="img" aria-label="LaunchGuard: ${label}"><rect width="92" height="22" rx="4" fill="#18181b"/><rect x="88" width="88" height="22" rx="4" fill="${color}"/><rect x="88" width="4" height="22" fill="${color}"/><g fill="#fff" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11" font-weight="600"><text x="45" y="15">LaunchGuard</text><text x="132" y="15">${label}</text></g></svg>`;
+      return new Response(request.method === "HEAD" ? null : svg, {
+        status: 200,
+        headers: {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+          "X-Content-Type-Options": "nosniff",
+          "Access-Control-Allow-Origin": "*",
+        },
+      });
+    }
+
+    return jsonResponse({ ok: false, error: "Not found", endpoints: ["/", "/api/scan", "/api/badge.svg", "/SKILL.md", "/openapi.json", "/llms.txt", "/health"] }, 404);
   },
 };
