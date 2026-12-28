@@ -24,8 +24,10 @@ const PRIVATE_HOST_PATTERNS = [
 
 export function isPrivateOrBlockedHost(hostname) {
   if (!hostname || typeof hostname !== "string") return true;
-  const h = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  const h = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (!h) return true;
+  // Block single-label internal/LAN hostnames (e.g. localhost, agent-net, metadata)
+  if (!h.includes(".") && !h.includes(":")) return true;
   for (const re of PRIVATE_HOST_PATTERNS) {
     if (re.test(h)) return true;
   }
