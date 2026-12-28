@@ -23,18 +23,21 @@ runs:
   steps:
     - name: Run LaunchGuard Live Audit
       shell: bash
+      env:
+        TARGET_URL: ${{ inputs.url }}
+        FAIL_ON_CRITICAL: ${{ inputs.fail-on-critical }}
       run: |
-        echo "Running LaunchGuard audit against ${{ inputs.url }}..."
-        REPORT=$(curl -sSf "https://app-launchguard.sorcora.com/api/scan?url=${{ inputs.url }}")
+        echo "Running LaunchGuard audit against $TARGET_URL..."
+        REPORT=$(curl -sSfG --data-urlencode "url=$TARGET_URL" "https://app-launchguard.sorcora.com/api/scan")
         echo "$REPORT" | jq '{grade, score, duration_ms, summary}'
-        
+
         CRIT=$(echo "$REPORT" | jq '.summary.critical + .summary.high')
         GRADE=$(echo "$REPORT" | jq -r '.grade')
-        
-        if [ "${{ inputs.fail-on-critical }}" = "true" ] && [ "$CRIT" -gt 0 ]; then
+
+        if [ "$FAIL_ON_CRITICAL" = "true" ] && [ "$CRIT" -gt 0 ]; then
           echo "::error::LaunchGuard blocked release: $CRIT critical/high findings detected!"
           echo "$REPORT" | jq '.findings'
           exit 1
         fi
-        
+
         echo "LaunchGuard audit passed with grade $GRADE."
