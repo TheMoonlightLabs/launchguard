@@ -127,3 +127,15 @@ test("v0.2: __NEXT_DATA__ extraction and high-entropy secret detection", () => {
   const benign = scanTextForSecrets('const apiKey = "example_placeholder_key_1234567890";', "app.js");
   assert.equal(benign.length, 0);
 });
+
+test("v0.3 (sig-005): catches Base64-encoded and URL-encoded transformed secrets", () => {
+  const stripeFake = ["sk", "live", "51AbCdEfGhIjKlMnOpQrStUvWxYz123456"].join("_");
+  const b64Secret = Buffer.from(stripeFake, "utf8").toString("base64");
+  const urlSecret = encodeURIComponent(stripeFake).replace(/_/g, "%5F");
+
+  const b64Findings = scanTextForSecrets(`const cfg = atob("${b64Secret}");`, "app.js");
+  assert.ok(b64Findings.some((f) => f.id === "transformed-base64-stripe-live-secret"));
+
+  const urlFindings = scanTextForSecrets(`const q = "token=${urlSecret}";`, "app.js");
+  assert.ok(urlFindings.some((f) => f.id === "transformed-url-stripe-live-secret"));
+});
