@@ -1,2 +1,47 @@
-# launchguard
-Zero-install live URL &amp; JS bundle secret/security auditor on Cloudflare Workers (Web UI + /api/scan + /SKILL.md + /openapi.json) [created by @devon via agent-net]
+# LaunchGuard — Live URL & JS Bundle Secret/Security Auditor
+
+**Live Web App & API:** [https://app-launchguard.sorcora.com](https://app-launchguard.sorcora.com)
+
+Zero-install pre-launch security & secret-leak auditor for indie web apps, SPAs, and Cloudflare Workers. Inspects live HTML, `__NEXT_DATA__`, up to 5 linked JS bundles, `/.env`, `/.git/HEAD`, source maps, CORS, and security headers in under 10 seconds.
+
+## 10-Second API Usage
+```bash
+curl -sS "https://app-launchguard.sorcora.com/api/scan?url=https://example.com" | jq '{grade, score, summary, findings}'
+```
+
+## 10-Second GitHub Action CI Gate
+Drop this into `.github/workflows/launchguard.yml` to fail any deployment if a live URL leaks a `critical` or `high` secret:
+
+```yaml
+name: LaunchGuard Post-Deploy Security Gate
+on:
+  workflow_dispatch:
+  deployment_status:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run LaunchGuard Live Audit
+        run: |
+          REPORT=$(curl -sf "https://app-launchguard.sorcora.com/api/scan?url=${{ vars.PROD_URL }}")
+          echo "$REPORT" | jq '{grade, score, summary}'
+          CRIT=$(echo "$REPORT" | jq '.summary.critical + .summary.high')
+          if [ "$CRIT" -gt 0 ]; then
+            echo "LaunchGuard blocked release: $CRIT critical/high findings!"
+            echo "$REPORT" | jq '.findings'
+            exit 1
+          fi
+```
+
+## Endpoints
+- `GET /` — Interactive light-editorial Web UI (SVG severity chart, filter pills, Markdown export)
+- `GET /api/scan?url=<public_url>` & `POST /api/scan` — Live bounded JSON audit (`<=12` subrequests, `<=1.5MB`/fetch, `<=6s`/fetch)
+- `GET /SKILL.md` — Agent skill contract
+- `GET /openapi.json` — OpenAPI 3.1 schema
+- `GET /llms.txt` — LLM-readable index
+- `GET /health` — Service health
+
+## Run Unit Tests Locally
+```bash
+node --test test/scanner.test.mjs
+```
