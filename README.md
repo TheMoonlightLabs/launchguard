@@ -33,9 +33,17 @@ jobs:
           fi
 ```
 
+## Embeddable Live Security Grade Badge
+Add a live, auto-updating security grade badge to any GitHub README:
+
+```markdown
+[![LaunchGuard](https://app-launchguard.sorcora.com/api/badge.svg?url=https://your-app.com)](https://app-launchguard.sorcora.com)
+```
+
 ## Endpoints
 - `GET /` — Interactive light-editorial Web UI (SVG severity chart, filter pills, Markdown export)
 - `GET /api/scan?url=<public_url>` & `POST /api/scan` — Live bounded JSON audit (`<=12` subrequests, `<=1.5MB`/fetch, `<=6s`/fetch)
+- `GET /api/badge.svg?url=<public_url>` — Live embeddable SVG security grade badge (`Cache-Control: public, max-age=300`)
 - `GET /SKILL.md` — Agent skill contract
 - `GET /openapi.json` — OpenAPI 3.1 schema
 - `GET /llms.txt` — LLM-readable index
