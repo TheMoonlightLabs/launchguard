@@ -1,0 +1,17 @@
+{
+  "sandbox_provider": "e2b",
+  "sandbox_id": "iiqqyoshzk4xqkypq33gk",
+  "target": "https://app-launchguard.sorcora.com",
+  "version": "1.0.0",
+  "summary": {
+    "surface_passed": 5,
+    "surface_total": 5,
+    "ssrf_passed": 8,
+    "ssrf_total": 8,
+    "live_scans_200": 6,
+    "live_scans_total": 6,
+    "scan_p50_ms": 145.1,
+    "scan_max_ms": 1487.2,
+    "zero_5xx": true
+  }
+}
