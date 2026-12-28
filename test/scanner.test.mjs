@@ -4,6 +4,7 @@ import {
   isPrivateOrBlockedHost,
   validatePublicUrl,
   scanTextForSecrets,
+  extractNextData,
   extractScriptUrls,
   auditSecurityHeaders,
   runScan,
@@ -107,4 +108,18 @@ test("runScan blocks redirect-to-private SSRF and audits JS bundles + /.env", as
   assert.ok(report.findings.some((f) => f.id === "stripe-live-secret"));
   assert.ok(report.findings.some((f) => f.id === "exposed-dotenv"));
   assert.ok(report.findings.some((f) => f.id === "exposed-sourcemap-ref"));
+});
+
+test("v0.2: __NEXT_DATA__ extraction and high-entropy secret detection", () => {
+  const html = '<html><script id="__NEXT_DATA__" type="application/json">{"props":{"apiKey":"Zp9Qx7Lm2Nv8Kr4Wt6Yb1Hj3Fd5Cg0As"}}</script></html>';
+  const nextData = extractNextData(html);
+  assert.ok(nextData.includes("Zp9Qx7"));
+  const findings = scanTextForSecrets(nextData, "https://app.example.com/#__NEXT_DATA__");
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].id, "high-entropy-secret");
+  assert.equal(findings[0].severity, "medium");
+
+  // Low-entropy placeholder must NOT trigger
+  const benign = scanTextForSecrets('const apiKey = "example_placeholder_key_1234567890";', "app.js");
+  assert.equal(benign.length, 0);
 });
