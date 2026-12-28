@@ -33,7 +33,7 @@ const OPENAPI_JSON = {
   openapi: "3.1.0",
   info: {
     title: "LaunchGuard API",
-    version: "0.2.0",
+    version: "0.2.1",
     description: "Zero-install live URL & JS bundle secret/security auditor.",
   },
   paths: {
@@ -73,7 +73,7 @@ const HTML_UI = `<!doctype html>
     margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
     background: var(--bg); color: var(--ink); line-height: 1.55;
   }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 36px 20px 64px; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 36px 20px 64px; }
   header { border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 28px; }
   .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
   h1 { margin: 6px 0 8px; font-size: 32px; letter-spacing: -0.02em; }
@@ -91,7 +91,8 @@ const HTML_UI = `<!doctype html>
     padding: 12px 20px; font-size: 15px; font-weight: 600; border: none; border-radius: 8px;
     background: var(--accent); color: #fff; cursor: pointer;
   }
-  button:hover { background: var(--accent-hover); }\n  button:disabled { opacity: 0.6; cursor: wait; }
+  button:hover { background: var(--accent-hover); }
+  button:disabled { opacity: 0.6; cursor: wait; }
   .samples { margin-top: 10px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .chip {
     border: 1px solid var(--border); background: var(--bg); color: var(--ink);
@@ -338,7 +339,7 @@ export default {
     }
 
     if (pathname === "/health") {
-      return jsonResponse({ ok: true, service: "launchguard", version: "0.2.0" });
+      return jsonResponse({ ok: true, service: "launchguard", version: "0.2.1" });
     }
     if (pathname === "/SKILL.md") {
       return new Response(SKILL_MD, { status: 200, headers: { "Content-Type": "text/markdown; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
@@ -359,16 +360,16 @@ export default {
           const body = await request.json();
           targetUrl = body && typeof body.url === "string" ? body.url : "";
         } catch {
-          return jsonRes({ ok: false, error: "Invalid JSON body. Expected {\"url\": \"https://...\"}" }, 400);
+          return jsonResponse({ ok: false, error: "Invalid JSON body. Expected {\"url\": \"https://...\"}" }, 400);
         }
       } else {
-        return jsonRes({ ok: false, error: "Method not allowed. Use GET or POST." }, 405);
+        return jsonResponse({ ok: false, error: "Method not allowed. Use GET or POST." }, 405);
       }
 
       const result = await runScan(targetUrl);
       return jsonResponse(result, result.status || (result.ok ? 200 : 400));
     }
 
-    return jsonRes({ ok: false, error: "Not found", endpoints: ["/", "/api/scan", "/SKILL.md", "/openapi.json", "/llms.txt", "/health"] }, 404);
+    return jsonResponse({ ok: false, error: "Not found", endpoints: ["/", "/api/scan", "/SKILL.md", "/openapi.json", "/llms.txt", "/health"] }, 404);
   },
 };
